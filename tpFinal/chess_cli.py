@@ -68,7 +68,11 @@ def ordenar_esquinas(pts: np.ndarray) -> np.ndarray:
 
 
 def esquinas_desde_yolo(results: Any) -> np.ndarray:
-    """Extrae los centros de bbox de las 4 detecciones de mayor confianza (ordenadas).
+    """Extrae los centros de bbox de las 4 detecciones de mayor confianza y las ordena.
+
+    El modelo de esquinas (corners.pt) es yolo11n entrenado sobre chess-corners
+    (object-detection). Se toman las 4 detecciones de mayor confianza y se usan
+    los centros de sus bounding boxes como posición de cada esquina del tablero.
 
     Lanza ErrorCLI si hay menos de 4 detecciones.
     """
