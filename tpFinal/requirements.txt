@@ -2,4 +2,4 @@ ultralytics
 opencv-python
 numpy
 python-chess
-requests
+gradio
