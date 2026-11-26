@@ -196,7 +196,7 @@ def reset_corners(photo_rgb):
     return [], "manual", photo_rgb.copy(), "Click the four outer playing-surface corners. Click order does not matter."
 
 
-def analyze_photo(photo_rgb, turn_label, white_direction, selected_points, corner_source):
+def analyze_photo(photo_rgb, turn_label, castling, en_passant, white_direction, selected_points, corner_source):
     if photo_rgb is None:
         return None, "", "Upload a board photo", "", "No image was provided."
     if piece_model is None:
@@ -215,8 +215,16 @@ def analyze_photo(photo_rgb, turn_label, white_direction, selected_points, corne
 
     detections = pieces.detect_pieces(piece_model, img_bgr)
     H, grid = homography.find_best_orientation(board_corners, detections, white_direction)
-    position = fen.grid_to_fen(grid, "w" if turn_label == "White" else "b")
-    _, message = fen.is_valid_fen(position)
+    turn = "w" if turn_label == "White" else "b"
+    position = fen.grid_to_fen(grid, turn, "".join(castling or []), en_passant)
+    valid, message = fen.is_valid_fen(position)
+    if not valid and en_passant != "-":
+        # An en passant square that contradicts the position is dropped.
+        position = fen.grid_to_fen(grid, turn, "".join(castling or []))
+        valid, message = fen.is_valid_fen(position)
+    skipped = set(castling or []) - set(fen.possible_castling(grid))
+    if skipped:
+        message += f" (castling ignored, pieces not on home squares: {''.join(sorted(skipped))})"
     result_image = visualize.draw_result(img_bgr, board_corners, H, grid)
     source_label = "corner model" if corner_source == "model" else "manual corners"
     debug_info = f"Corners: {source_label} (4); piece detections: {len(detections)}; occupied squares: {len(grid)}; white moves: {white_direction}"
@@ -252,6 +260,15 @@ with gr.Blocks() as demo:
             ["Up", "Down", "Left", "Right"], value="Up",
             label="Direction white moves in the photo",
         )
+    with gr.Row():
+        castling_input = gr.CheckboxGroup(
+            fen.CASTLING_CHOICES, value=[flag for _, flag in fen.CASTLING_CHOICES],
+            label="Castling rights (impossible ones are ignored automatically)",
+        )
+        en_passant_input = gr.Dropdown(
+            ["-", *"abcdefgh"], value="-",
+            label="En passant file (pawn that just moved two squares)",
+        )
     analyze_button = gr.Button("Analyze")
     fen_box = gr.Textbox(label="FEN", lines=2)
     status_box = gr.Textbox(label="Status", interactive=False)
@@ -275,7 +292,7 @@ with gr.Blocks() as demo:
     )
     analyze_button.click(
         analyze_photo,
-        [image_input, turn_input, white_direction_input, corner_state, corner_source_state],
+        [image_input, turn_input, castling_input, en_passant_input, white_direction_input, corner_state, corner_source_state],
         [result_image, fen_box, status_box, lichess_box, debug_box],
     )
     fen_box.submit(recheck_fen, fen_box, [status_box, lichess_box])
